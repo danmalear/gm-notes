@@ -1,11 +1,11 @@
 import { InternalError } from '@prisma/orm-postgres/utils';
 import type { UUID } from 'crypto';
 
+// Regular expression to match UUID format
 const uuidRegex =
 	/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export const isUUID = (value: string): value is UUID => {
-	// Regular expression to match UUID format
 	return uuidRegex.test(value);
 };
 
