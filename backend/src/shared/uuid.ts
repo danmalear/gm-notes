@@ -1,5 +1,5 @@
-import { InternalError } from '@prisma/orm-postgres/utils';
 import type { UUID } from 'crypto';
+import { InternalError } from './error.ts';
 
 // Regular expression to match UUID format
 const uuidRegex =
