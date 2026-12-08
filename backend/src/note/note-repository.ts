@@ -1,53 +1,57 @@
-import type {
-	NoteCreateInput,
-	NoteModel,
-	NoteUpdateInput,
-} from '#prisma-models/Note.ts';
+import { db } from '#db';
+import type { Models } from '#prisma';
 import { getMessage } from '#shared/error.ts';
 import { Repository, type IRepository } from '#shared/repository.ts';
+import type { Scalars } from '@prisma/orm-postgres/components';
 import type { UUID } from 'crypto';
 
-export interface INoteRepository
-	extends IRepository<NoteModel, NoteCreateInput, NoteUpdateInput> {
-	getByEntityId(entityId: UUID): Promise<NoteModel[]>;
+export type NoteRaw = Scalars<Models.public_Note>;
+export type NoteMin = NoteRaw;
+export type NoteFull = NoteMin;
+
+export type INoteEntityMin = Scalars<Models.public_INoteEntity> & {
+	Notes: NoteMin[];
+};
+
+export interface INoteRepository extends IRepository<
+	NoteRaw,
+	NoteMin,
+	NoteFull
+> {
+	getByEntityId(entityId: UUID): Promise<NoteMin[]>;
 }
 
-export class NoteRepository extends Repository<
-	NoteModel,
-	NoteCreateInput,
-	NoteUpdateInput
-> {
+export class NoteRepository
+	extends Repository<NoteRaw, NoteMin, NoteFull>
+	implements INoteRepository
+{
 	override descriptor = 'Note';
 
-	override async getByIdRaw(noteId: UUID): Promise<NoteModel | null> {
+	override async getByIdMin(noteId: UUID): Promise<NoteMin | null> {
 		try {
-			return await this.prisma.note.findUnique({
-				where: {
-					NoteId: noteId,
-				},
+			return await db.orm.public.Note.first({
+				NoteId: noteId,
 			});
 		} catch (e) {
 			throw this.getByIdError(noteId, e);
 		}
 	}
 
-	override async getById(noteId: UUID): Promise<NoteModel | null> {
-		return await this.getByIdRaw(noteId);
+	override async getByIdFull(noteId: UUID): Promise<NoteFull | null> {
+		return await this.getByIdMin(noteId);
 	}
 
-	override async getAll(): Promise<NoteModel[]> {
+	override async getAll(): Promise<NoteMin[]> {
 		try {
-			return await this.prisma.note.findMany();
+			return await db.orm.public.Note.all();
 		} catch (e) {
 			throw this.getAllError(e);
 		}
 	}
 
-	override async create(data: NoteCreateInput): Promise<NoteModel> {
+	override async create(data: NoteRaw): Promise<NoteMin> {
 		try {
-			return await this.prisma.note.create({
-				data,
-			});
+			return await db.orm.public.Note.create(data);
 		} catch (e) {
 			throw this.createError(e);
 		}
@@ -55,15 +59,12 @@ export class NoteRepository extends Repository<
 
 	override async update(
 		noteId: UUID,
-		data: NoteUpdateInput,
-	): Promise<NoteModel> {
+		data: Partial<NoteRaw>,
+	): Promise<NoteMin | null> {
 		try {
-			return await this.prisma.note.update({
-				where: {
-					NoteId: noteId,
-				},
-				data,
-			});
+			return await db.orm.public.Note.where({
+				NoteId: noteId,
+			}).update(data);
 		} catch (e) {
 			throw this.updateError(noteId, e);
 		}
@@ -74,13 +75,11 @@ export class NoteRepository extends Repository<
 	 * @param entityId UUID of the entity to get notes for
 	 * @returns The list of notes (empty array if none found)
 	 */
-	async getByEntityId(entityId: UUID): Promise<NoteModel[]> {
+	async getByEntityId(entityId: UUID): Promise<NoteMin[]> {
 		try {
-			const notes = await this.prisma.note.findMany({
-				where: {
-					EntityId: entityId,
-				},
-			});
+			const notes = await db.orm.public.Note.where({
+				EntityId: entityId,
+			}).all();
 			return notes;
 		} catch (e) {
 			throw new Error(

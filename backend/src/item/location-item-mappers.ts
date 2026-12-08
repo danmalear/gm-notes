@@ -6,11 +6,11 @@ import type {
 	LocationItemStub,
 } from './item-dtos.ts';
 import type {
-	LocationItemIncludeAll,
-	LocationItemIncludeMin,
+	LocationItemFull,
+	LocationItemMin,
 } from './location-item-repository.ts';
 
-export const toDto = (locationItem: LocationItemIncludeAll) => {
+export const toDto = (locationItem: LocationItemFull) => {
 	const item = locationItem.Item;
 
 	const locationItemResponseBase: LocationItemResponseBase = {
@@ -46,7 +46,7 @@ export const toDto = (locationItem: LocationItemIncludeAll) => {
 	return locationItemResponse;
 };
 
-export const toStub = (locationItem: LocationItemIncludeMin) => {
+export const toStub = (locationItem: LocationItemMin) => {
 	const item = locationItem.Item;
 
 	const locationItemStub: LocationItemStub = {

@@ -1,83 +1,81 @@
-import type { ActionModel } from '#prisma-models/Action.ts';
-import type { FileModel } from '#prisma-models/File.ts';
-import type {
-	ItemCreateInput,
-	ItemInclude,
-	ItemModel,
-	ItemUpdateInput,
-} from '#prisma-models/Item.ts';
-import type { NoteModel } from '#prisma-models/Note.ts';
+import type { ActionMin } from '#action/action-repository.ts';
+import { db } from '#db';
+import type { FileMin } from '#file/file-repository.ts';
+import type { NoteMin } from '#note/note-repository.ts';
+import type { Models } from '#prisma';
 import { Repository, type IRepository } from '#shared/repository.ts';
+import type { Scalars } from '@prisma/orm-postgres/components';
 import type { UUID } from 'crypto';
 
-export interface ItemIncludeAll extends ItemModel {
-	ImageFile: FileModel | null;
-	Actions: ActionModel[];
-	Notes: NoteModel[];
-}
+export type ItemRaw = Scalars<Models.public_Item>;
+export type ItemMin = ItemRaw;
 
-export const includeAll = {
-	ImageFile: true,
-	Actions: true,
-	Notes: true,
-} satisfies ItemInclude;
+export type ItemFull = ItemMin & {
+	ImageFile: FileMin | null;
+	Actions: ActionMin[];
+	Notes: NoteMin[];
+};
 
-export type IItemRepository = IRepository<
-	ItemModel,
-	ItemCreateInput,
-	ItemUpdateInput,
-	ItemIncludeAll
->;
+export type IItemRepository = IRepository<ItemRaw, ItemMin, ItemFull>;
 
 export class ItemRepository
-	extends Repository<
-		ItemModel,
-		ItemCreateInput,
-		ItemUpdateInput,
-		ItemIncludeAll
-	>
+	extends Repository<ItemRaw, ItemMin, ItemFull>
 	implements IItemRepository
 {
 	override descriptor = 'Item';
 
-	override async getByIdRaw(itemId: UUID): Promise<ItemModel | null> {
+	override async getByIdMin(itemId: UUID): Promise<ItemMin | null> {
 		try {
-			return await this.prisma.item.findUnique({
-				where: {
-					ItemId: itemId,
-				},
+			return await db.orm.public.Item.first({
+				ItemId: itemId,
 			});
 		} catch (e) {
 			throw this.getByIdError(itemId, e);
 		}
 	}
 
-	override async getById(itemId: UUID): Promise<ItemIncludeAll | null> {
+	override async getByIdFull(itemId: UUID): Promise<ItemFull | null> {
 		try {
-			return await this.prisma.item.findUnique({
-				where: {
+			const item = await db.orm.public.Item.include('ImageFile')
+				.include('IActionTarget', (actionTarget) =>
+					actionTarget.include('Actions'),
+				)
+				.include('INoteEntity', (noteEntity) => noteEntity.include('Notes'))
+				.first({
 					ItemId: itemId,
-				},
-				include: includeAll,
-			});
+				});
+
+			if (!item) return null;
+
+			return {
+				...item,
+				Actions: item.IActionTarget?.Actions ?? [],
+				Notes: item.INoteEntity?.Notes ?? [],
+			};
 		} catch (e) {
 			throw this.getByIdError(itemId, e);
 		}
 	}
 
-	override async getAll(): Promise<ItemModel[]> {
+	override async getAll(): Promise<ItemMin[]> {
 		try {
-			return await this.prisma.item.findMany();
+			return await db.orm.public.Item.all();
 		} catch (e) {
 			throw this.getAllError(e);
 		}
 	}
 
-	override async create(data: ItemCreateInput): Promise<ItemModel> {
+	override async create(data: ItemRaw): Promise<ItemMin> {
 		try {
-			return await this.prisma.item.create({
-				data,
+			await db.orm.public.IActionTarget.create({
+				IActionTargetId: data.ItemId,
+				Type: 'Item',
 			});
+			await db.orm.public.INoteEntity.create({
+				INoteEntityId: data.ItemId,
+				Type: 'Item',
+			});
+			return await db.orm.public.Item.create(data);
 		} catch (e) {
 			throw this.createError(e);
 		}
@@ -85,15 +83,12 @@ export class ItemRepository
 
 	override async update(
 		itemId: UUID,
-		data: ItemUpdateInput,
-	): Promise<ItemModel> {
+		data: Partial<ItemRaw>,
+	): Promise<ItemMin | null> {
 		try {
-			return await this.prisma.item.update({
-				where: {
-					ItemId: itemId,
-				},
-				data,
-			});
+			return await db.orm.public.Item.where({
+				ItemId: itemId,
+			}).update(data);
 		} catch (e) {
 			throw this.updateError(itemId, e);
 		}

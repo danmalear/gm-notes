@@ -1,28 +1,23 @@
-import type {
-	AbsoluteLighting,
-	CurrencyUnit,
-	RelativeLighting,
-	Skill,
-} from '#prisma-enums';
+import type { ContractBase } from '#prisma';
 
-export type SkillDto =
-	| Exclude<Skill, 'AnimalHandling' | 'SleightOfHand'>
-	| 'Animal Handling'
-	| 'Sleight Of Hand';
+type ValueSets<
+	TEnum extends
+		keyof ContractBase['storage']['namespaces']['public']['entries']['valueSet'],
+> =
+	ContractBase['storage']['namespaces']['public']['entries']['valueSet'][TEnum]['values'][number];
 
-export type AbsoluteLightingDto =
-	| Exclude<AbsoluteLighting, 'BrightLight' | 'DimLight'>
-	| 'Bright Light'
-	| 'Dim Light';
+export type ActionType = ValueSets<'ActionType'>;
 
-export type RelativeLightingDto =
-	| Exclude<
-			RelativeLighting,
-			'BrightLight' | 'DimLight' | 'DefaultPlus' | 'DefaultMinus'
-	  >
-	| 'Bright Light'
-	| 'Dim Light'
-	| 'Default+'
-	| 'Default-';
+export type HandoutType = ValueSets<'HandoutType'>;
+
+export type ShapeType = ValueSets<'ShapeType'>;
+
+export type Skill = ValueSets<'Skill'>;
+
+export type AbsoluteLighting = ValueSets<'AbsoluteLighting'>;
+
+export type RelativeLighting = ValueSets<'RelativeLighting'>;
+
+export type CurrencyUnit = ValueSets<'CurrencyUnit'>;
 
 export type Value = `${number} ${CurrencyUnit}`;

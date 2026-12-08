@@ -1,56 +1,53 @@
-import type {
-	NarrationCreateInput,
-	NarrationModel,
-	NarrationUpdateInput,
-} from '#prisma-models/Narration.ts';
+import { db } from '#db';
+import type { Models } from '#prisma';
 import { getMessage } from '#shared/error.ts';
 import { Repository, type IRepository } from '#shared/repository.ts';
+import type { Scalars } from '@prisma/orm-postgres/components';
 import type { UUID } from 'crypto';
 
-export interface INarrationRepository
-	extends IRepository<
-		NarrationModel,
-		NarrationCreateInput,
-		NarrationUpdateInput
-	> {
-	getByRegionId(regionId: UUID): Promise<NarrationModel[]>;
+export type NarrationRaw = Scalars<Models.public_Narration>;
+export type NarrationMin = NarrationRaw;
+export type NarrationFull = NarrationMin;
+
+export interface INarrationRepository extends IRepository<
+	NarrationRaw,
+	NarrationMin,
+	NarrationFull
+> {
+	getByRegionId(regionId: UUID): Promise<NarrationMin[]>;
 }
 
 export class NarrationRepository
-	extends Repository<NarrationModel, NarrationCreateInput, NarrationUpdateInput>
+	extends Repository<NarrationRaw, NarrationMin, NarrationFull>
 	implements INarrationRepository
 {
 	override descriptor = 'Narration';
 
-	override async getByIdRaw(narrationId: UUID): Promise<NarrationModel | null> {
+	override async getByIdMin(narrationId: UUID): Promise<NarrationMin | null> {
 		try {
-			return await this.prisma.narration.findUnique({
-				where: {
-					NarrationId: narrationId,
-				},
+			return await db.orm.public.Narration.first({
+				NarrationId: narrationId,
 			});
 		} catch (e) {
 			throw this.getByIdError(narrationId, e);
 		}
 	}
 
-	override async getById(narrationId: UUID): Promise<NarrationModel | null> {
-		return await this.getByIdRaw(narrationId);
+	override async getByIdFull(narrationId: UUID): Promise<NarrationFull | null> {
+		return await this.getByIdMin(narrationId);
 	}
 
-	override async getAll(): Promise<NarrationModel[]> {
+	override async getAll(): Promise<NarrationMin[]> {
 		try {
-			return await this.prisma.narration.findMany();
+			return await db.orm.public.Narration.all();
 		} catch (e) {
 			throw this.getAllError(e);
 		}
 	}
 
-	override async create(data: NarrationCreateInput): Promise<NarrationModel> {
+	override async create(data: NarrationRaw): Promise<NarrationMin> {
 		try {
-			return await this.prisma.narration.create({
-				data,
-			});
+			return await db.orm.public.Narration.create(data);
 		} catch (e) {
 			throw this.createError(e);
 		}
@@ -58,15 +55,12 @@ export class NarrationRepository
 
 	override async update(
 		narrationId: UUID,
-		data: NarrationUpdateInput,
-	): Promise<NarrationModel> {
+		data: Partial<NarrationRaw>,
+	): Promise<NarrationMin | null> {
 		try {
-			return await this.prisma.narration.update({
-				where: {
-					NarrationId: narrationId,
-				},
-				data,
-			});
+			return await db.orm.public.Narration.where({
+				NarrationId: narrationId,
+			}).update(data);
 		} catch (e) {
 			throw this.updateError(narrationId, e);
 		}
@@ -77,17 +71,15 @@ export class NarrationRepository
 	 * @param id UUID of the region to get narrations for
 	 * @returns The list of narrations (empty array if none found)
 	 */
-	async getByRegionId(regionId: UUID) {
+	async getByRegionId(regionId: UUID): Promise<NarrationMin[]> {
 		try {
-			return await this.prisma.narration.findMany({
-				where: {
-					RegionNarrations: {
-						some: {
-							RegionId: regionId,
-						},
-					},
-				},
-			});
+			return await db.orm.public.Narration.include(
+				'RegionNarrations',
+				(regionNarration) =>
+					regionNarration.where({
+						RegionId: regionId,
+					}),
+			).all();
 		} catch (e) {
 			throw new Error(
 				`Error getting ${this.descriptor} records by Region ID ${regionId}: ${getMessage(e)}`,
